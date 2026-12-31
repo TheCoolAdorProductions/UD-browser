@@ -31,6 +31,7 @@
 #include "chrome/browser/preloading/search_preload/search_preload_features.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_settings_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ud_domains/ud_domain_navigation_throttle.h"
 #include "chrome/browser/pwc/pwc_navigation_throttle.h"
 #include "chrome/browser/ssl/chrome_security_blocking_page_factory.h"
 #include "chrome/browser/ssl/https_defaulted_callbacks.h"
@@ -293,6 +294,10 @@ void CreateAndAddChromeThrottlesForNavigation(
   if (Profile::FromBrowserContext(handle.GetWebContents()->GetBrowserContext())
           ->IsTopChromeWebUIProfile()) {
     return;
+  }
+
+  if (handle.IsInMainFrame()) {
+    ud_domains::UdDomainNavigationThrottle::MaybeCreateAndAdd(registry);
   }
 
   if (handle.IsInMainFrame()) {
