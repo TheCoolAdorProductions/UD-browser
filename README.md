@@ -1,21 +1,19 @@
-# ![Logo](chrome/app/theme/chromium/product_logo_64.png) Chromium
+# UD Browser
 
-Chromium is an open-source browser project that aims to build a safer, faster,
-and more stable way for all users to experience the web.
+UD Browser is a Chromium-based browser project focused on a distinct product identity and a clean browsing experience.
 
-The project's web site is https://www.chromium.org.
+The browser is built on the Chromium open-source project. Chromium's engine, upstream documentation, and third-party notices remain attributed to their respective authors.
 
-To check out the source code locally, don't use `git clone`! Instead,
-follow [the instructions on how to get the code](docs/get_the_code.md).
+## Get the source
 
-Documentation in the source is rooted in [docs/README.md](docs/README.md).
+To check out the source code locally, follow the [Chromium source checkout instructions](docs/get_the_code.md).
 
-Learn how to [Get Around the Chromium Source Code Directory
-Structure](https://www.chromium.org/developers/how-tos/getting-around-the-chrome-source-code).
+For build and development documentation, see [docs/README.md](docs/README.md).
 
-For historical reasons, there are some small top level directories. Now the
-guidance is that new top level directories are for product (e.g. Chrome,
-Android WebView, Ash). Even if these products have multiple executables, the
-code should be in subdirectories of the product.
+For upstream Chromium architecture and contribution information, visit [chromium.org](https://www.chromium.org/).
 
-If you found a bug, please file it at https://crbug.com/new.
+## Project notes
+
+- Product name: **UD Browser**
+- Upstream engine: **Chromium**
+- This repository is a Chromium-based project; upstream notices and license requirements are retained.
