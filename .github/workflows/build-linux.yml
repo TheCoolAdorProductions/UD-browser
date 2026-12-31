@@ -38,11 +38,8 @@ jobs:
           sudo ./build/install-build-deps.sh --no-prompt
 
       - name: Set up depot_tools
-        uses: actions/checkout@v4
-        with:
-          repository: chromium/depot_tools
-          path: depot_tools
-          fetch-depth: 1
+        run: |
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$GITHUB_WORKSPACE/depot_tools"
 
       - name: Configure Chromium dependency checkout
         run: |
