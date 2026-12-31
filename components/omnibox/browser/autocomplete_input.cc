@@ -557,8 +557,10 @@ metrics::OmniboxInputType AutocompleteInput::Parse(
   // .local is used for Multicast DNS in https://www.rfc-editor.org/rfc/rfc6762.
   // .internal is reserved from delegation for private-use applications; see
   // https://www.icann.org/en/board-activities-and-meetings/materials/approved-resolutions-special-meeting-of-the-icann-board-29-07-2024-en
+  // UD Browser private-use domains are navigable without a scheme.
   for (const std::string_view domain :
-       {"example", "test", "local", "internal"}) {
+       {"example", "test", "local", "internal", "ars", "uidim", "uidm",
+        "ud"}) {
     // The +1 accounts for a possible trailing period.
     if (canonicalized_url->DomainIs(domain) &&
         (canonicalized_url->GetHost().length() > (domain.length() + 1))) {
