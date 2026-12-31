@@ -2311,6 +2311,7 @@ source_set("browser") {
     "//chrome/browser/ui/webui/suggest_internals:mojo_bindings",
     "//chrome/browser/ui/webui/usb_internals:mojo_bindings",
     "//chrome/browser/ui/webui/user_education_internals:mojo_bindings",
+    "//chrome/browser/ud_domains",
     "//chrome/browser/web_applications/mojom:mojom_web_apps_enum",
     "//chrome/common",
     "//chrome/common/request_header_integrity:buildflags",
