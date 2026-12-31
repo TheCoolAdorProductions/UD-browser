@@ -60,13 +60,15 @@ jobs:
         working-directory: src
         run: autoninja -C out/Release chrome
 
-      - name: Package Linux build
+      - name: Package Linux build and AppImage
         working-directory: src
         run: |
+          set -eux
           mkdir -p artifacts/ud-browser-linux
           cp out/Release/chrome artifacts/ud-browser-linux/
+          cp out/Release/chrome_sandbox artifacts/ud-browser-linux/ 2>/dev/null || true
           cp out/Release/*.pak artifacts/ud-browser-linux/ 2>/dev/null || true
-          cp out/Release/*.so artifacts/ud-browser-linux/ 2>/dev/null || true
+          cp out/Release/*.so* artifacts/ud-browser-linux/ 2>/dev/null || true
           cp out/Release/icudtl.dat artifacts/ud-browser-linux/ 2>/dev/null || true
           cp out/Release/v8_context_snapshot.bin artifacts/ud-browser-linux/ 2>/dev/null || true
           cp out/Release/snapshot_blob.bin artifacts/ud-browser-linux/ 2>/dev/null || true
@@ -74,6 +76,41 @@ jobs:
           cp -R out/Release/resources artifacts/ud-browser-linux/ 2>/dev/null || true
           tar -czf ud-browser-linux-x64.tar.gz -C artifacts ud-browser-linux
 
+          # Build an AppImage directory with the complete Chromium output.
+          APPDIR="$PWD/UD-Browser.AppDir"
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/scalable/apps"
+          cp -a artifacts/ud-browser-linux/. "$APPDIR/usr/bin/"
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          cd "$HERE/usr/bin"
+          exec "$HERE/usr/bin/chrome" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+          cat > "$APPDIR/ud-browser.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=UD Browser
+          Comment=Browse the web with UD Browser
+          Exec=AppRun %U
+          Icon=ud-browser
+          Terminal=false
+          Categories=Network;WebBrowser;
+          StartupNotify=true
+          EOF
+          cp "$APPDIR/ud-browser.desktop" "$APPDIR/usr/share/applications/ud-browser.desktop"
+          cat > "$APPDIR/usr/share/icons/hicolor/scalable/apps/ud-browser.svg" <<'EOF'
+          <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+            <rect x="12" y="12" width="232" height="232" rx="52" fill="#20242c"/>
+            <path d="M65 62v82c0 43 24 67 63 67s63-24 63-67V62h-35v82c0 22-9 33-28 33s-28-11-28-33V62z" fill="#ffffff"/>
+            <circle cx="190" cy="67" r="17" fill="#4ea1ff"/>
+          </svg>
+          EOF
+          ln -sf usr/share/icons/hicolor/scalable/apps/ud-browser.svg "$APPDIR/.DirIcon"
+
+          curl -L --fail --retry 3 -o appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool.AppImage
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool.AppImage "$APPDIR" "$PWD/UD-Browser-x86_64.AppImage"
       - name: Upload Linux build
         uses: actions/upload-artifact@v4
         with:
