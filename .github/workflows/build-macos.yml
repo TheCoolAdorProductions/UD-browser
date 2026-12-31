@@ -1,0 +1,66 @@
+name: Build UD Browser (macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - name: Check out UD Browser
+        uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 1
+
+      - name: Set up depot_tools
+        uses: actions/checkout@v4
+        with:
+          repository: chromium/depot_tools
+          path: depot_tools
+          fetch-depth: 1
+
+      - name: Configure Chromium dependency checkout
+        run: |
+          echo "$GITHUB_WORKSPACE/depot_tools" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/depot_tools:$PATH"
+          gclient config --unmanaged --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
+          gclient sync --no-history
+
+      - name: Generate build files
+        working-directory: src
+        run: |
+          gn gen out/Release --args='is_debug=false is_component_build=true symbol_level=0'
+
+      - name: Build Chromium
+        working-directory: src
+        run: autoninja -C out/Release chrome
+
+      - name: Package macOS app
+        working-directory: src
+        run: |
+          if [ -d out/Release/Chromium.app ]; then
+            ditto -c -k --sequesterRsrc --keepParent out/Release/Chromium.app ud-browser-macos.zip
+          elif [ -d out/Release/UD\ Browser.app ]; then
+            ditto -c -k --sequesterRsrc --keepParent "out/Release/UD Browser.app" ud-browser-macos.zip
+          else
+            echo "No browser app bundle was produced in out/Release."
+            find out/Release -maxdepth 3 -name '*.app' -print
+            exit 1
+          fi
+
+      - name: Upload macOS build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ud-browser-macos
+          path: src/ud-browser-macos.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,83 @@
+name: Build UD Browser (Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Free runner disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Check out UD Browser
+        uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 1
+
+      - name: Install Linux build dependencies
+        working-directory: src
+        run: |
+          sudo ./build/install-build-deps.sh --no-prompt
+
+      - name: Set up depot_tools
+        uses: actions/checkout@v4
+        with:
+          repository: chromium/depot_tools
+          path: depot_tools
+          fetch-depth: 1
+
+      - name: Configure Chromium dependency checkout
+        run: |
+          echo "$GITHUB_WORKSPACE/depot_tools" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/depot_tools:$PATH"
+          gclient config --unmanaged --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
+          gclient sync --no-history
+
+      - name: Generate build files
+        working-directory: src
+        run: |
+          gn gen out/Release --args='is_debug=false is_component_build=true symbol_level=0'
+
+      - name: Build Chromium
+        working-directory: src
+        run: autoninja -C out/Release chrome
+
+      - name: Package Linux build
+        working-directory: src
+        run: |
+          mkdir -p artifacts/ud-browser-linux
+          cp out/Release/chrome artifacts/ud-browser-linux/
+          cp out/Release/*.pak artifacts/ud-browser-linux/ 2>/dev/null || true
+          cp out/Release/*.so artifacts/ud-browser-linux/ 2>/dev/null || true
+          cp out/Release/icudtl.dat artifacts/ud-browser-linux/ 2>/dev/null || true
+          cp out/Release/v8_context_snapshot.bin artifacts/ud-browser-linux/ 2>/dev/null || true
+          cp out/Release/snapshot_blob.bin artifacts/ud-browser-linux/ 2>/dev/null || true
+          cp -R out/Release/locales artifacts/ud-browser-linux/ 2>/dev/null || true
+          cp -R out/Release/resources artifacts/ud-browser-linux/ 2>/dev/null || true
+          tar -czf ud-browser-linux-x64.tar.gz -C artifacts ud-browser-linux
+
+      - name: Upload Linux build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ud-browser-linux-x64
+          path: src/ud-browser-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
