@@ -115,6 +115,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ud-browser-linux-x64
-          path: src/ud-browser-linux-x64.tar.gz
+          path: |
+            src/ud-browser-linux-x64.tar.gz
+            src/UD-Browser-x86_64.AppImage
           if-no-files-found: error
           retention-days: 14
