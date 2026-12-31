@@ -1,0 +1,4 @@
+source_set("ud_domains") {
+  sources = [ "ud_domain_navigation_throttle.cc", "ud_domain_navigation_throttle.h" ]
+  deps = [ "//content/public/browser", "//net", "//url" ]
+}
