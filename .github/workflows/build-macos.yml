@@ -24,7 +24,7 @@ jobs:
       - name: Set up depot_tools
         uses: actions/checkout@v4
         with:
-          repository: chromium/depot_tools
+          repository: chromium/tools
           path: depot_tools
           fetch-depth: 1
 
