@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     name: Linux x64
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 360
     steps:
       - name: Free runner disk space
@@ -75,6 +75,13 @@ jobs:
           cp -R out/Release/locales artifacts/ud-browser-linux/ 2>/dev/null || true
           cp -R out/Release/resources artifacts/ud-browser-linux/ 2>/dev/null || true
           tar -czf ud-browser-linux-x64.tar.gz -C artifacts ud-browser-linux
+
+          # Fail packaging if the browser has unresolved shared-library dependencies.
+          if ldd artifacts/ud-browser-linux/chrome | grep -q "not found"; then
+            echo "Unresolved shared libraries in Chromium executable:" >&2
+            ldd artifacts/ud-browser-linux/chrome | grep "not found" >&2
+            exit 1
+          fi
 
           # Build an AppImage directory with the complete Chromium output.
           APPDIR="$PWD/UD-Browser.AppDir"
