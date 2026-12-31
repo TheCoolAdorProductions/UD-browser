@@ -32,7 +32,7 @@ jobs:
         run: |
           echo "$GITHUB_WORKSPACE/depot_tools" >> "$GITHUB_PATH"
           export PATH="$GITHUB_WORKSPACE/depot_tools:$PATH"
-          gclient config --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
+          gclient config --unmanaged --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
           gclient sync --no-history
 
       - name: Generate build files
