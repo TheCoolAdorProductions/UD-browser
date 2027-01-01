@@ -48,14 +48,32 @@ jobs:
           gclient config --unmanaged --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
           gclient sync --no-history
 
+      - name: Configure compiler cache
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache
+          ccache --set-config=max_size=8G
+          ccache --set-config=compression=true
+          ccache --zero-stats
+
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: linux-chromium-ccache-v1-${{ runner.os }}-${{ hashFiles('src/DEPS', 'src/build/config/compiler/BUILD.gn') }}
+          restore-keys: |
+            linux-chromium-ccache-v1-${{ runner.os }}-
+
       - name: Generate build files
         working-directory: src
         run: |
-          gn gen out/Release --args='is_debug=false is_component_build=true symbol_level=0 use_jumbo_build=true'
+          gn gen out/Release --args='is_debug=false is_component_build=true symbol_level=0 use_jumbo_build=true cc_wrapper=\"ccache\"'
 
       - name: Build Chromium
         working-directory: src
-        run: autoninja -C out/Release chrome
+        run: |
+          autoninja -C out/Release -j 4 chrome
+          ccache --show-stats
 
       - name: Package Linux build and AppImage
         working-directory: src
