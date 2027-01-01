@@ -1,0 +1,89 @@
+name: Validate UD Browser (Fast)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "chrome/browser/ud_domains/**"
+      - "chrome/browser/BUILD.gn"
+      - "chrome/browser/chrome_content_browser_client_navigation_throttles.cc"
+      - ".github/workflows/build-linux.yml"
+      - ".github/workflows/validate-linux.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: GN and custom-domain compile check
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPRESS: "true"
+      CCACHE_MAXSIZE: 10G
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - name: Check out UD Browser
+        uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 100
+
+      - name: Install build dependencies and ccache
+        working-directory: src
+        run: |
+          sudo ./build/install-build-deps.sh --no-prompt
+          sudo apt-get update
+          sudo apt-get install -y ccache
+          ccache --set-config=max_size=10G
+          ccache --set-config=compression=true
+          ccache --set-config=compiler_check=content
+
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: chromium-ccache-linux-v2-${{ hashFiles('src/DEPS', 'src/build/config/compiler/BUILD.gn') }}
+          restore-keys: |
+            chromium-ccache-linux-v2-
+
+      - name: Set up depot_tools
+        run: |
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$GITHUB_WORKSPACE/depot_tools"
+          echo "$GITHUB_WORKSPACE/depot_tools" >> "$GITHUB_PATH"
+
+      - name: Sync Chromium dependencies
+        run: |
+          export PATH="$GITHUB_WORKSPACE/depot_tools:$PATH"
+          gclient config --unmanaged --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
+          gclient sync --no-history
+
+      - name: Generate build files
+        working-directory: src
+        run: |
+          mkdir -p out/FastCheck
+          cat > out/FastCheck/args.gn <<'EOF'
+          is_debug = false
+          is_component_build = true
+          symbol_level = 0
+          blink_symbol_level = 0
+          v8_symbol_level = 0
+          use_jumbo_build = true
+          cc_wrapper = "ccache"
+          EOF
+          gn gen out/FastCheck
+
+      - name: Check GN dependency graph
+        working-directory: src
+        run: gn check out/FastCheck //chrome/browser:browser
+
+      - name: Compile custom-domain source set only
+        working-directory: src
+        run: |
+          ccache --zero-stats
+          autoninja -C out/FastCheck -j 4 //chrome/browser/ud_domains:ud_domains
+
+      - name: Show compiler cache statistics
+        if: always()
+        run: ccache --show-stats || true
