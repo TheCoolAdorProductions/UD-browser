@@ -91,7 +91,8 @@ jobs:
           use_jumbo_build = true
           cc_wrapper = "ccache"
 
-          # Optional browser features excluded from this test build.
+          # WebUI requires the extensions core, even in this reduced build.
+          enable_extensions_core = true
           enable_extensions = false
           enable_printing = false
           enable_pdf = false
