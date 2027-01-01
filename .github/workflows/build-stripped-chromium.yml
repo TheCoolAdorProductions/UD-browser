@@ -93,7 +93,8 @@ jobs:
 
           # WebUI requires the extensions core, even in this reduced build.
           enable_extensions_core = true
-          enable_extensions = false
+          # chrome/tools/convert_dict and chrome/common require extensions.
+enable_extensions = true
           enable_printing = false
           enable_pdf = false
           enable_nacl = false
