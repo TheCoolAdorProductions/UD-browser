@@ -1,0 +1,53 @@
+name: Validate UD Browser (Fast)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "chrome/browser/ud_domains/**"
+      - "chrome/browser/BUILD.gn"
+      - "chrome/browser/chrome_content_browser_client_navigation_throttles.cc"
+      - ".github/workflows/validate-linux.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: GN and custom-domain compile check
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out UD Browser
+        uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 100
+
+      - name: Install build dependencies
+        working-directory: src
+        run: sudo ./build/install-build-deps.sh --no-prompt
+
+      - name: Set up depot_tools
+        run: |
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$GITHUB_WORKSPACE/depot_tools"
+          echo "$GITHUB_WORKSPACE/depot_tools" >> "$GITHUB_PATH"
+
+      - name: Sync Chromium dependencies
+        run: |
+          export PATH="$GITHUB_WORKSPACE/depot_tools:$PATH"
+          gclient config --unmanaged --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
+          gclient sync --no-history
+
+      - name: Generate minimal debug build files
+        working-directory: src
+        run: |
+          gn gen out/FastCheck --args='is_debug=true is_component_build=true symbol_level=0'
+
+      - name: Check GN dependency graph
+        working-directory: src
+        run: gn check out/FastCheck //chrome/browser:browser
+
+      - name: Compile custom-domain source set only
+        working-directory: src
+        run: autoninja -C out/FastCheck -j 4 chrome/browser/ud_domains:ud_domains
