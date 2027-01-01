@@ -37,6 +37,23 @@ jobs:
           path: src
           fetch-depth: 100
 
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: chromium-ccache-linux-v3-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            chromium-ccache-linux-v3-
+
+      - name: Restore depot_tools
+        id: depot-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: depot_tools
+          key: chromium-depot-tools-linux-v1-${{ github.run_id }}
+          restore-keys: |
+            chromium-depot-tools-linux-v1-
+
       - name: Install Linux build dependencies and ccache
         working-directory: src
         run: |
@@ -47,29 +64,22 @@ jobs:
           ccache --set-config=compression=true
           ccache --set-config=compiler_check=content
 
-      - name: Restore compiler cache
-        uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: chromium-ccache-linux-v2-${{ hashFiles('src/DEPS', 'src/build/config/compiler/BUILD.gn') }}
-          restore-keys: |
-            chromium-ccache-linux-v2-
-
-      - name: Set up depot_tools
+      - name: Set up depot_tools on cache miss
+        if: steps.depot-cache.outputs.cache-hit != 'true'
         run: |
           git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$GITHUB_WORKSPACE/depot_tools"
-          echo "$GITHUB_WORKSPACE/depot_tools" >> "$GITHUB_PATH"
+
+      - name: Add depot_tools to PATH
+        run: echo "$GITHUB_WORKSPACE/depot_tools" >> "$GITHUB_PATH"
 
       - name: Configure Chromium dependency checkout
         run: |
-          export PATH="$GITHUB_WORKSPACE/depot_tools:$PATH"
           gclient config --unmanaged --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
           gclient sync --no-history
 
       - name: Generate build files
         working-directory: src
         run: |
-          # Use an args.gn file to avoid shell/YAML quote corruption.
           mkdir -p out/Release
           cat > out/Release/args.gn <<'EOF'
           is_debug = false
@@ -91,6 +101,13 @@ jobs:
       - name: Show compiler cache statistics
         if: always()
         run: ccache --show-stats || true
+
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: chromium-ccache-linux-v3-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Package Linux build and AppImage
         working-directory: src
