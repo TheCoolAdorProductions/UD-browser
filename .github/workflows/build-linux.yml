@@ -14,6 +14,11 @@ jobs:
     name: Linux x64
     runs-on: ubuntu-22.04
     timeout-minutes: 360
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPRESS: "true"
+      CCACHE_MAXSIZE: 10G
+      CCACHE_COMPILERCHECK: content
     steps:
       - name: Free runner disk space
         uses: jlumbroso/free-disk-space@v1.3.1
@@ -32,48 +37,59 @@ jobs:
           path: src
           fetch-depth: 100
 
-      - name: Install Linux build dependencies
+      - name: Install Linux build dependencies and ccache
         working-directory: src
         run: |
           sudo ./build/install-build-deps.sh --no-prompt
-
-      - name: Set up depot_tools
-        run: |
-          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$GITHUB_WORKSPACE/depot_tools"
-
-      - name: Configure Chromium dependency checkout
-        run: |
-          echo "$GITHUB_WORKSPACE/depot_tools" >> "$GITHUB_PATH"
-          export PATH="$GITHUB_WORKSPACE/depot_tools:$PATH"
-          gclient config --unmanaged --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
-          gclient sync --no-history
-
-      - name: Configure compiler cache
-        run: |
           sudo apt-get update
           sudo apt-get install -y ccache
-          ccache --set-config=max_size=8G
+          ccache --set-config=max_size=10G
           ccache --set-config=compression=true
-          ccache --zero-stats
+          ccache --set-config=compiler_check=content
 
       - name: Restore compiler cache
         uses: actions/cache@v4
         with:
-          path: ~/.cache/ccache
-          key: linux-chromium-ccache-v1-${{ runner.os }}-${{ hashFiles('src/DEPS', 'src/build/config/compiler/BUILD.gn') }}
+          path: .ccache
+          key: chromium-ccache-linux-v2-${{ hashFiles('src/DEPS', 'src/build/config/compiler/BUILD.gn') }}
           restore-keys: |
-            linux-chromium-ccache-v1-${{ runner.os }}-
+            chromium-ccache-linux-v2-
+
+      - name: Set up depot_tools
+        run: |
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$GITHUB_WORKSPACE/depot_tools"
+          echo "$GITHUB_WORKSPACE/depot_tools" >> "$GITHUB_PATH"
+
+      - name: Configure Chromium dependency checkout
+        run: |
+          export PATH="$GITHUB_WORKSPACE/depot_tools:$PATH"
+          gclient config --unmanaged --name=src "https://github.com/${GITHUB_REPOSITORY}.git"
+          gclient sync --no-history
 
       - name: Generate build files
         working-directory: src
         run: |
-          gn gen out/Release --args='is_debug=false is_component_build=true symbol_level=0 use_jumbo_build=true cc_wrapper="ccache"'
+          # Use an args.gn file to avoid shell/YAML quote corruption.
+          cat > out/Release/args.gn <<'EOF'
+          is_debug = false
+          is_component_build = true
+          symbol_level = 0
+          blink_symbol_level = 0
+          v8_symbol_level = 0
+          use_jumbo_build = true
+          cc_wrapper = "ccache"
+          EOF
+          gn gen out/Release
 
       - name: Build Chromium
         working-directory: src
         run: |
+          ccache --zero-stats
           autoninja -C out/Release -j 4 chrome
-          ccache --show-stats
+
+      - name: Show compiler cache statistics
+        if: always()
+        run: ccache --show-stats || true
 
       - name: Package Linux build and AppImage
         working-directory: src
@@ -91,14 +107,12 @@ jobs:
           cp -R out/Release/resources artifacts/ud-browser-linux/ 2>/dev/null || true
           tar -czf ud-browser-linux-x64.tar.gz -C artifacts ud-browser-linux
 
-          # Fail packaging if the browser has unresolved shared-library dependencies.
           if ldd artifacts/ud-browser-linux/chrome | grep -q "not found"; then
             echo "Unresolved shared libraries in Chromium executable:" >&2
             ldd artifacts/ud-browser-linux/chrome | grep "not found" >&2
             exit 1
           fi
 
-          # Build an AppImage directory with the complete Chromium output.
           APPDIR="$PWD/UD-Browser.AppDir"
           mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/scalable/apps"
           cp -a artifacts/ud-browser-linux/. "$APPDIR/usr/bin/"
@@ -133,6 +147,7 @@ jobs:
           curl -L --fail --retry 3 -o appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool.AppImage
           ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool.AppImage "$APPDIR" "$PWD/UD-Browser-x86_64.AppImage"
+
       - name: Upload Linux build
         uses: actions/upload-artifact@v4
         with:
