@@ -70,6 +70,7 @@ jobs:
         working-directory: src
         run: |
           # Use an args.gn file to avoid shell/YAML quote corruption.
+          mkdir -p out/Release
           cat > out/Release/args.gn <<'EOF'
           is_debug = false
           is_component_build = true
