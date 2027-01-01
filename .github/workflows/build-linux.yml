@@ -67,7 +67,7 @@ jobs:
       - name: Generate build files
         working-directory: src
         run: |
-          gn gen out/Release --args='is_debug=false is_component_build=true symbol_level=0 use_jumbo_build=true cc_wrapper=\"ccache\"'
+          gn gen out/Release --args='is_debug=false is_component_build=true symbol_level=0 use_jumbo_build=true cc_wrapper="ccache"'
 
       - name: Build Chromium
         working-directory: src
